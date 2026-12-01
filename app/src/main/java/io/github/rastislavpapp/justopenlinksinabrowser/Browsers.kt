@@ -26,16 +26,17 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
-import android.net.Uri
 import androidx.core.content.edit
 import androidx.core.net.toUri
 
 private const val PREFS = "browser_prefs"
+private const val RULE_PREFS = "domain_rules"
 private const val KEY_TARGET = "target_package"
+private const val KEY_MODE = "opening_mode"
 
 /**
- * Finds the browsers installed on the device and remembers which one the user
- * picked.
+ * Finds the browsers installed on the device and remembers the user's
+ * opening mode, fixed target browser, and per-domain browser rules.
  */
 object Browsers {
 
@@ -60,20 +61,43 @@ object Browsers {
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
 
+    fun openingMode(ctx: Context): OpeningMode =
+        OpeningMode.fromPrefValue(prefs(ctx).getString(KEY_MODE, null))
+
+    fun setOpeningMode(ctx: Context, mode: OpeningMode) {
+        prefs(ctx).edit { putString(KEY_MODE, mode.prefValue) }
+    }
+
     fun selected(ctx: Context): String? = prefs(ctx).getString(KEY_TARGET, null)
 
     fun select(ctx: Context, pkg: String) {
         prefs(ctx).edit { putString(KEY_TARGET, pkg) }
     }
 
+    fun ruleForHost(ctx: Context, host: String?): String? {
+        val normalized = host?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        return rulePrefs(ctx).getString(normalized, null)
+    }
+
+    fun saveRule(ctx: Context, host: String, pkg: String) {
+        val normalized = host.trim().lowercase()
+        if (normalized.isEmpty()) return
+        rulePrefs(ctx).edit { putString(normalized, pkg) }
+    }
+
+    fun removeRule(ctx: Context, host: String) {
+        rulePrefs(ctx).edit { remove(host.trim().lowercase()) }
+    }
+
+    fun allRules(ctx: Context): Map<String, String> =
+        rulePrefs(ctx).all
+            .mapNotNull { (k, v) -> (v as? String)?.let { k to it } }
+            .toMap()
+            .toSortedMap()
+
     /**
-     * Where links should go right now: the saved choice while it is still
-     * installed, otherwise the first browser found, otherwise null when the
-     * device has no browser at all.
-     *
-     * The fallback is written back to preferences so the answer stays stable
-     * once made, and so a first run never dead-ends before the settings screen
-     * has been opened.
+     * Ensures a valid fallback fixed browser is saved when needed (for ALWAYS mode
+     * or direct browser launch).
      */
     fun resolve(ctx: Context): String? {
         val available = installed(ctx.packageManager, ctx.packageName)
@@ -88,6 +112,22 @@ object Browsers {
         return fallback
     }
 
+    fun resolveDecision(ctx: Context, host: String?): Pair<BrowserResolution, List<ResolveInfo>> {
+        val list = installed(ctx.packageManager, ctx.packageName)
+        val available = list.map { it.activityInfo.packageName }
+        val mode = openingMode(ctx)
+        val fixed = selected(ctx)
+        val hostRule = ruleForHost(ctx, host)
+        val decision = BrowserChoicePolicy.decide(available, mode, fixed, hostRule)
+        if (decision is BrowserResolution.OpenDirectly && mode == OpeningMode.ALWAYS && fixed != decision.packageName) {
+            select(ctx, decision.packageName)
+        }
+        return decision to list
+    }
+
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun rulePrefs(ctx: Context): SharedPreferences =
+        ctx.getSharedPreferences(RULE_PREFS, Context.MODE_PRIVATE)
 }

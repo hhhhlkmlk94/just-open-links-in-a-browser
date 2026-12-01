@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">just open links in a browser</string>
+    <string name="opening_mode_heading">Opening mode</string>
+    <string name="mode_ask_every_time">Ask every time (choose any browser)</string>
+    <string name="mode_always_use_selected">Always use the selected browser</string>
     <string name="pick_heading">Send links to</string>
+    <string name="installed_browsers_heading">Available browsers</string>
+    <string name="pick_subtitle_ask">When you open a link, you can pick from these installed browsers.</string>
+    <string name="pick_subtitle_always">All links will be forwarded directly to the selected browser below.</string>
     <string name="set_default">Set as default browser</string>
-    <string name="is_default">This app is your default browser. Links will be passed on to your chosen browser below.</string>
+    <string name="is_default">This app is your default browser. Links will be handled according to your mode below.</string>
     <string name="not_default">This app is not your default browser yet, so it will not see any links.</string>
     <string name="set_default_legacy">Open a link, pick this app, then tap Always.</string>
     <string name="no_browsers">No browser found on this device.</string>
+    <string name="chooser_title">Open with browser</string>
+    <string name="remember_domain_choice">Remember choice for %1$s</string>
+    <string name="select_url">Select a URL</string>
+    <string name="no_url_in_shared_text">No valid web link found in shared text.</string>
+    <string name="rules_heading">Remembered domain rules</string>
+    <string name="no_rules">No domain rules saved yet. You can check "Remember choice" in the browser picker.</string>
+    <string name="delete_rule">Remove</string>
+    <string name="uninstalled_browser">%1$s (not installed)</string>
 </resources>

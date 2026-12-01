@@ -24,34 +24,33 @@ package io.github.rastislavpapp.justopenlinksinabrowser
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import io.github.rastislavpapp.justopenlinksinabrowser.databinding.ActivitySettingsBinding
 import io.github.rastislavpapp.justopenlinksinabrowser.databinding.RowBrowserBinding
-import androidx.core.net.toUri
+import io.github.rastislavpapp.justopenlinksinabrowser.databinding.RowDomainRuleBinding
 
 /**
- * Shows which browser links are being sent to, lets the user pick a different one,
- * and offers a shortcut to the system default browser setting.
+ * Configures default browser role status, whether links prompt for any browser
+ * or always open in a fixed browser, and manages remembered per-domain rules.
  */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
-    private val browserAdapter = BrowserAdapter()
-
     private var browsers: List<ResolveInfo> = emptyList()
+    private var updatingModeUi = false
 
     /** The system role picker reports back here; the role may or may not have changed. */
     private val roleRequest =
@@ -66,10 +65,14 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.roleButton.setOnClickListener { requestDefaultBrowser() }
-        binding.list.adapter = browserAdapter
-        binding.list.setOnItemClickListener { _, _, position, _ ->
-            Browsers.select(this, browsers[position].activityInfo.packageName)
-            browserAdapter.notifyDataSetChanged()
+        binding.modeGroup.setOnCheckedChangeListener { _, checkedId ->
+            if (updatingModeUi) return@setOnCheckedChangeListener
+            val mode = if (checkedId == R.id.modeAlways) OpeningMode.ALWAYS else OpeningMode.ASK
+            Browsers.setOpeningMode(this, mode)
+            if (mode == OpeningMode.ALWAYS && browsers.isNotEmpty()) {
+                Browsers.resolve(this)
+            }
+            renderModeAndBrowsers()
         }
 
         keepContentClearOfSystemBars(binding.root)
@@ -77,12 +80,6 @@ class SettingsActivity : AppCompatActivity() {
 
     /**
      * Pads the content clear of the status and navigation bars.
-     *
-     * enableEdgeToEdge() puts the window behind the system bars on every
-     * release, so this runs the same way everywhere rather than only on
-     * Android 15 and later. AppCompat lays the action bar out inside the view
-     * hierarchy and takes the top inset for it, so what arrives here is what is
-     * left over for the content.
      */
     private fun keepContentClearOfSystemBars(root: View) {
         val margin = resources.getDimensionPixelSize(R.dimen.screen_margin)
@@ -92,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
                 left = bars.left + margin,
                 top = bars.top + margin,
                 right = bars.right + margin,
-                bottom = bars.bottom
+                bottom = bars.bottom + margin
             )
             insets
         }
@@ -105,22 +102,92 @@ class SettingsActivity : AppCompatActivity() {
 
     /**
      * Re-reads device state. Browsers can be installed or removed, and the
-     * browser role can change, while this screen sits in the background.
+     * browser role or domain rules can change, while this screen sits in the background.
      */
     private fun refresh() {
         browsers = Browsers.installed(packageManager, packageName)
 
-        val hasBrowsers = browsers.isNotEmpty()
-        binding.empty.visibility = if (hasBrowsers) View.GONE else View.VISIBLE
-        binding.list.visibility = if (hasBrowsers) View.VISIBLE else View.GONE
+        updatingModeUi = true
+        when (Browsers.openingMode(this)) {
+            OpeningMode.ASK -> binding.modeAsk.isChecked = true
+            OpeningMode.ALWAYS -> binding.modeAlways.isChecked = true
+        }
+        updatingModeUi = false
 
-        // Settle on a selection first so the list always shows one checked row.
-        if (hasBrowsers) Browsers.resolve(this)
-        browserAdapter.notifyDataSetChanged()
+        renderModeAndBrowsers()
+        renderDomainRules()
 
         val isDefault = isDefaultBrowser()
         binding.roleStatus.setText(if (isDefault) R.string.is_default else R.string.not_default)
         binding.roleButton.visibility = if (isDefault) View.GONE else View.VISIBLE
+    }
+
+    private fun renderModeAndBrowsers() {
+        val mode = Browsers.openingMode(this)
+        val hasBrowsers = browsers.isNotEmpty()
+
+        binding.empty.visibility = if (hasBrowsers) View.GONE else View.VISIBLE
+        binding.browserListContainer.visibility = if (hasBrowsers) View.VISIBLE else View.GONE
+
+        if (mode == OpeningMode.ALWAYS) {
+            binding.pickHeading.setText(R.string.pick_heading)
+            binding.pickSubtitle.setText(R.string.pick_subtitle_always)
+            if (hasBrowsers) Browsers.resolve(this)
+        } else {
+            binding.pickHeading.setText(R.string.installed_browsers_heading)
+            binding.pickSubtitle.setText(R.string.pick_subtitle_ask)
+        }
+
+        val selectedPkg = Browsers.selected(this)
+        binding.browserListContainer.removeAllViews()
+        for (info in browsers) {
+            val row = RowBrowserBinding.inflate(layoutInflater, binding.browserListContainer, false)
+            val pkg = info.activityInfo.packageName
+            row.icon.setImageDrawable(info.loadIcon(packageManager))
+            row.label.text = info.loadLabel(packageManager)
+            if (mode == OpeningMode.ALWAYS) {
+                row.radio.visibility = View.VISIBLE
+                row.radio.isChecked = pkg == selectedPkg
+                row.root.setOnClickListener {
+                    Browsers.select(this, pkg)
+                    renderModeAndBrowsers()
+                }
+            } else {
+                row.radio.visibility = View.GONE
+                row.root.setOnClickListener(null)
+                row.root.isClickable = false
+            }
+            binding.browserListContainer.addView(row.root)
+        }
+    }
+
+    private fun renderDomainRules() {
+        val rules = Browsers.allRules(this)
+        binding.rulesEmpty.visibility = if (rules.isEmpty()) View.VISIBLE else View.GONE
+        binding.rulesContainer.visibility = if (rules.isEmpty()) View.GONE else View.VISIBLE
+        binding.rulesContainer.removeAllViews()
+
+        val installedLabels = browsers.associate {
+            it.activityInfo.packageName to it.loadLabel(packageManager).toString()
+        }
+
+        for ((domain, targetPkg) in rules) {
+            val row = RowDomainRuleBinding.inflate(layoutInflater, binding.rulesContainer, false)
+            row.domainText.text = domain
+            row.browserText.text = installedLabels[targetPkg] ?: resolveAppLabel(targetPkg)
+            row.deleteRuleButton.setOnClickListener {
+                Browsers.removeRule(this, domain)
+                renderDomainRules()
+            }
+            binding.rulesContainer.addView(row.root)
+        }
+    }
+
+    private fun resolveAppLabel(pkg: String): String = try {
+        val appInfo = packageManager.getApplicationInfo(pkg, 0)
+        packageManager.getApplicationLabel(appInfo).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        getString(R.string.uninstalled_browser, pkg)
     }
 
     private fun isDefaultBrowser(): Boolean {
@@ -158,29 +225,8 @@ class SettingsActivity : AppCompatActivity() {
 
         try {
             startActivity(fallback)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, R.string.set_default_legacy, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private inner class BrowserAdapter : BaseAdapter() {
-
-        override fun getCount(): Int = browsers.size
-        override fun getItem(position: Int): Any = browsers[position]
-        override fun getItemId(position: Int): Long = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = convertView?.tag as? RowBrowserBinding
-                ?: RowBrowserBinding.inflate(layoutInflater, parent, false)
-                    .also { it.root.tag = it }
-
-            val info = browsers[position]
-            row.icon.setImageDrawable(info.loadIcon(packageManager))
-            row.label.text = info.loadLabel(packageManager)
-            row.radio.isChecked =
-                info.activityInfo.packageName == Browsers.selected(this@SettingsActivity)
-
-            return row.root
         }
     }
 }

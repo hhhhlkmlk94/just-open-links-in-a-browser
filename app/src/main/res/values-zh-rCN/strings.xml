@@ -1,10 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">仅在浏览器中打开链接</string>
+    <string name="opening_mode_heading">链接打开方式</string>
+    <string name="mode_ask_every_time">每次询问（任选已安装浏览器）</string>
+    <string name="mode_always_use_selected">始终使用下方选定的浏览器</string>
     <string name="pick_heading">将链接发送至</string>
+    <string name="installed_browsers_heading">可用浏览器列表</string>
+    <string name="pick_subtitle_ask">打开链接时将弹出以下浏览器列表供您按需选择。</string>
+    <string name="pick_subtitle_always">所有链接将直接转发至下方选定的固定浏览器。</string>
     <string name="set_default">设为默认浏览器</string>
-    <string name="is_default">本应用已成为您的默认浏览器。链接将转发至下方选定的浏览器。</string>
+    <string name="is_default">本应用已成为您的默认浏览器。链接将按下方所选模式进行处理。</string>
     <string name="not_default">本应用尚未设为默认浏览器，因此暂时无法接收任何链接。</string>
     <string name="set_default_legacy">请打开任意链接，选择本应用，然后点击“始终”。</string>
     <string name="no_browsers">未在此设备上找到浏览器。</string>
+    <string name="chooser_title">选择浏览器打开</string>
+    <string name="remember_domain_choice">记住域名 %1$s 的浏览器选择</string>
+    <string name="select_url">选择要打开的网址</string>
+    <string name="no_url_in_shared_text">分享的内容中未包含有效网页链接。</string>
+    <string name="rules_heading">已记住的域名规则</string>
+    <string name="no_rules">暂无已记住的域名规则，可在选择浏览器弹窗中勾选“记住”。</string>
+    <string name="delete_rule">移除</string>
+    <string name="uninstalled_browser">%1$s（未安装）</string>
 </resources>

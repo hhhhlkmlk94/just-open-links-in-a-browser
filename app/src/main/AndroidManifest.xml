@@ -34,7 +34,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.App.Translucent">
 
             <!--
                 Scheme-only http/https filter with BROWSABLE + DEFAULT is what
@@ -57,6 +57,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.APP_BROWSER" />
+            </intent-filter>
+
+            <!-- Also allow sharing text containing web links directly to a chosen browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
             </intent-filter>
 
         </activity>

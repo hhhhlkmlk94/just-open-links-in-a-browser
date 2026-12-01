@@ -107,6 +107,8 @@ dependencies {
     // behaviour on every release instead of only on Android 15 and later.
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 // Kotlin is compiled by AGP's built-in Kotlin support, so no Kotlin plugin
