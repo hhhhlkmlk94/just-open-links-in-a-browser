@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">仅在浏览器中打开链接</string>
+    <string name="pick_heading">将链接发送至</string>
+    <string name="set_default">设为默认浏览器</string>
+    <string name="is_default">本应用已成为您的默认浏览器。链接将转发至下方选定的浏览器。</string>
+    <string name="not_default">本应用尚未设为默认浏览器，因此暂时无法接收任何链接。</string>
+    <string name="set_default_legacy">请打开任意链接，选择本应用，然后点击“始终”。</string>
+    <string name="no_browsers">未在此设备上找到浏览器。</string>
+</resources>

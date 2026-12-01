@@ -9,6 +9,15 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+val onlyAbi: String = providers.gradleProperty("onlyAbi").orNull?.takeIf { it in allAbis } ?: "arm64-v8a"
+
+val envStorePath = providers.environmentVariable("KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+val envStorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val envKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val envKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val hasEnvSigning = envStorePath != null && envStorePassword != null && envKeyAlias != null && envKeyPassword != null
+
 android {
     namespace = "io.github.rastislavpapp.justopenlinksinabrowser"
     compileSdk = 36
@@ -23,14 +32,33 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.isNotEmpty()) {
-            create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeType = "PKCS12"
+        when {
+            hasEnvSigning -> {
+                create("release") {
+                    storeFile = file(envStorePath!!)
+                    storePassword = envStorePassword
+                    keyAlias = envKeyAlias
+                    keyPassword = envKeyPassword
+                }
             }
+            keystoreProperties.isNotEmpty() -> {
+                create("release") {
+                    storeFile = file(keystoreProperties.getProperty("storeFile"))
+                    storePassword = keystoreProperties.getProperty("storePassword")
+                    keyAlias = keystoreProperties.getProperty("keyAlias")
+                    keyPassword = keystoreProperties.getProperty("keyPassword")
+                    storeType = "PKCS12"
+                }
+            }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(onlyAbi)
+            isUniversalApk = false
         }
     }
 
@@ -64,6 +92,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+        checkDependencies = false
     }
 }
 
