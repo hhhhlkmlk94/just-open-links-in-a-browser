@@ -31,7 +31,7 @@ import java.util.Locale
 object UrlExtractor {
 
     private val URL_REGEX = Regex(
-        """(?<![A-Za-z0-9+.\-])https?://[^\s\u3000\u00A0<>"{}|\\^`\[\]]+""",
+        """(?<![A-Za-z0-9+.\-])https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+""",
         RegexOption.IGNORE_CASE,
     )
 
